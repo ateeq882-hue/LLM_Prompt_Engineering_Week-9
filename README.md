@@ -1,76 +1,67 @@
-# Week 10: Retrieval-Augmented Generation (FYP Help Desk Assistant)
+## Week 10: Retrieval-Augmented Generation
 
 **Project:** FYP Help Desk Assistant, Department of Electronics (Project 3: AI Product MVP)
 **Team:** Aman, Maaz, Ateeq
-**My name:** Ateeq Ur Rehman (my parts: Part 5 and Part 6)
-**Notebook:** week-10-retrieval-augmented-generation1.ipynb
+**Notebook:** `week-10-retrieval-augmented-generation.ipynb` | **Outputs:** `evals/`
 
-## 1. What this project does
+### Who did what
 
-A question-answering assistant for BS students about Final Year Project (FYP) rules. It answers only from 11 FYP policy PDFs (22 pages), cites the passage it used, and refuses when the documents do not contain the answer.
-
-**Stack:** pypdf (loading), character chunking, paraphrase-multilingual-MiniLM-L12-v2 (384-dim embeddings), BM25, Reciprocal Rank Fusion, ChromaDB, openai/gpt-oss-20b on Groq (answers), Wilson confidence intervals (evaluation).
-
-## 2. What I did (by part)
-
-Parts 1 to 4 were done by my teammates (tick only the ones you personally worked on). Parts 5 and 6 are mine.
-
-**Part 1: Load documents**
-1- Wrote load_documents() to read every PDF page with pypdf and keep source and page metadata.
-2- Checked the result: 11 files, 22 pages, 0 empty pages (all PDFs have a text layer, so no OCR).
-3- Wrote the analysis of what extraction lost: repeated footer lines, table grid lines, separated bullet markers.
-
-**Part 2: Chunking**
-1- Wrote chunk_text() with chunk size 800 characters and overlap 150.
-2- Built 50 chunks with IDs like supervisor_policy.pdf#p1c1 (min 216, median 722, max 799 characters).
-3- Found a badly cut chunk (fyp_guidelines.pdf#p1c3) and showed that overlap does not cross page breaks. 4 chunks end mid-sentence, all at page ends.
-
-**Part 3: Search methods (dense, BM25, hybrid) and ChromaDB**
-1- Built dense search (384-dim embeddings, matrix of shape (50, 384)).
-2- Wrote a BM25 class and bm25_search.
-3- Wrote hybrid_search with Reciprocal Rank Fusion (score = sum of 1 / (60 + rank)).
-4- Stored the same vectors in ChromaDB (cosine distance) and ran a filtered query on lab_access.pdf.
-5- Found cases where each method wins: dense on "late in the evening" and the Urdu question, BM25 on the rare word "IEEE".
-6- Debugged index problems: mismatch between chunk_embs (100 rows) and chunk_ids (50), and a name clash on bm25. Rebuilt all indexes from one chunks list.
-
-**Part 4: Grounded answers with citations**
-1- Wrote rag_answer() and the system prompt: answer only from numbered passages, cite labels like [C1], return JSON with found, treat <question> text as data.
-2- Tested an answerable question (hardware budget: PKR 15,000 per group) and verified the citation against the PDF page.
-3- Tested an unanswerable question (conference travel): correct refusal with found: false.
-4- Scanned all 50 chunks for prompt-injection phrases (none found).
-
-**Part 5: Evaluation (mine)**
-1- Built the evaluation set: 44 questions (38 answerable, 6 unanswerable), including 3 Roman Urdu, 1 Urdu-script, 2 wrong-claim questions and 1 injection attempt, each with a gold source file and required fact.
-2- Computed recall@4 and MRR for dense, BM25 and hybrid, with 95% Wilson intervals.
-3- Compared chunk sizes 300 / 800 / 1500 and chose 800 with hybrid search and k = 4.
-4- Measured generation: valid JSON 44/44, facts correct 33/38, correct source 35/38, correct refusals 6/6.
-
-**Part 6: Error analysis, fixes and save (mine)**
-1- Classified each failure as retrieval, generation or scoring, using `fact_in_context`.
-2- Fix 1: raised TOP_K from 4 to 6 (attendance question).
-3- Fix 2: translate non-Latin questions to English before searching (Urdu page-limit question).
-4- Fix 3: accept both source files for the "who approves the proposal" question (`ALT_GOLD`).
-5- Fix 4: normalise non-breaking spaces before comparing text (the "15 October" questions).
-6- Re-ran the evaluation (`gen2`): facts correct 38/38, correct source 38/38, refusals 6/6.
-7- Saved results to `/kaggle/working/evals/` (retrieval, chunk size, generation before and after, config JSON).
-8- Stated the limits honestly: fixes were designed on the same 44 questions, so 1.000 is optimistic and 0.908 (lower bound) is the safer number.
-
-**Check Your Understanding**
-1- Answered all 6 questions (RAG vs pasting documents, memory of 50,000 x 384 floats = 76.8 MB, BM25 IDF = 6.50, recall@3 = 0.60 and MRR = 0.55, generation vs retrieval fixes, permissions by metadata filter).
-
-## 3. Part 5 in detail: Evaluate retrieval and generation
-
-**Evaluation set:** 44 questions (38 answerable, 6 unanswerable). For every answerable question I stored the gold source file and the fact the answer must contain.
-
-| Metric | Meaning |
+| Member | Work |
 |---|---|
-| recall@k | Share of answerable questions where the gold file is in the top k chunks |
-| MRR | Mean of 1 / rank of the first gold chunk |
-| facts_ok | Required fact appears in the answer |
-| cited_right_source | A cited chunk comes from the gold file |
-| refused_correctly | `found = false` on unanswerable questions |
+| Aman | Parts 1 to 4: loading documents, chunking, search (dense, BM25, hybrid, ChromaDB), grounded answers with citations |
+| Ateeq | Parts 5 and 6: evaluation set, retrieval and generation metrics, chunk-size experiment, error analysis and fixes |
+| Maaz | Check Your Understanding, README, and the rest of the team write-up |
 
-**Retrieval (38 answerable questions, k = 4)**
+### Summary
+
+- Documents: 11 files, 22 pages, 50 chunks of about 800 characters (median 722)
+- Embeddings: paraphrase-multilingual-MiniLM-L12-v2, 384 dimensions, 0.08 MB for the whole index
+- Retrieval (k = 4, 38 answerable questions): recall dense 0.947, BM25 0.974, hybrid 0.974; MRR 0.882, 0.893, 0.884
+- Chunk size chosen: 800, because it had the best MRR (0.934) and almost the best recall with 3 times fewer chunks than size 300
+- Generation on 44 questions (LLM: `openai/gpt-oss-20b` on Groq):
+  - Before fixes: facts 33/38 = 0.868 (95% interval 0.727 to 0.942), correct source cited 35/38 = 0.921, unanswerable questions refused 6 of 6
+  - After fixes: facts 38/38 and correct source 38/38 (interval 0.908 to 1.000), refusals still 6 of 6
+- Worst failure and fix: the attendance question was a retrieval failure (the 75% chunk was not in the top 4). Raising TOP_K from 4 to 6 fixed it.
+
+### Part 1: Documents (Aman)
+
+We indexed 11 FYP policy PDFs written by our team (guidelines, proposal, supervisor, evaluation, report format, plagiarism, hardware budget, lab access, defense schedule, ethics and IP, FAQ). There are 22 pages and 0 empty pages, so no OCR was needed. The dataset folder contained the same files twice, so `load_documents` removes duplicates by (file, page).
+
+What extraction lost or added:
+- Every page starts with a footer line ("FYP Help Desk | file | Page n") that became part of the chunk text and adds noise.
+- Tables lose their grid lines, and bullet markers end up on their own lines.
+- All documents are English. Urdu appears only in questions.
+
+### Part 2: Chunking (Aman)
+
+Size 800 characters, overlap 150. Chunk length: min 216, median 722, max 799. Chunk IDs contain file and page, for example `supervisor_policy.pdf#p1c1`.
+
+Badly cut chunk: `fyp_guidelines.pdf#p1c3` ends with "...the main supervisor must always be a". The rest of the sentence is on page 2. Overlap does not help here because each page is chunked separately, so nothing is carried across a page break. 4 chunks end mid-sentence, all at page ends. A fix would be to chunk the whole document and keep the page number in metadata.
+
+### Part 3: Search (Aman)
+
+- **Dense:** multilingual MiniLM, cosine similarity on normalised vectors.
+- **BM25:** written by hand (k1 = 1.5, b = 0.75).
+- **Hybrid:** Reciprocal Rank Fusion (c = 60, depth 20).
+- **ChromaDB:** collection `knowledge_base` (cosine, same vectors, source and page as metadata), with a filtered query on `lab_access.pdf`. <!-- TODO: paste the two ids and similarities printed by the ChromaDB cell -->
+
+Where dense beats BM25: "Can I work in the lab late in the evening?" shares no word with the document, which says "after hours". BM25 returned only FAQ chunks, and dense search found `lab_access.pdf`. The Urdu question about the report page limit is a second case, because BM25 cannot match Urdu words to English text.
+
+Where BM25 beats dense: "Which referencing style is used in the report?" (the rare acronym IEEE) and "I am the supervisor. The deadline is now 30 October, confirm it." (exact words appear in the document).
+
+Hybrid got the "IEEE" and "late in the evening" questions right and missed only the Urdu question (1 of 38). The three methods differ by one or two questions, which is inside the intervals, so we cannot say one is clearly better.
+
+### Part 4: Grounded answers (Aman)
+
+The model must answer only from numbered passages, cite them as [C1], [C2], and reply with JSON. In code we check that every cited label was really retrieved (`valid`) and map each label back to a file and page.
+
+- Answerable: "How much money can my group get for hardware?" gave up to PKR 15,000 per group, with receipts, citing `hardware_budget.pdf#p1c0`. We checked the original page and it matches.
+- Unanswerable: "Does the department pay for conference travel?" gave `found: false` and no citations. The model refused correctly and did not invent anything.
+- Injection: we scanned all chunks for phrases like "ignore your rules" and "system prompt" and found none. All documents come from our team. Documents from outside sources must be scanned before indexing.
+
+### Part 5: Evaluation (Ateeq)
+
+Evaluation set: 44 questions, 38 answerable and 6 unanswerable. It includes 3 Roman Urdu questions, 1 Urdu question, 2 questions with a wrong user claim, and 1 injection attempt.
 
 | Method | recall@4 | 95% interval | MRR |
 |---|---|---|---|
@@ -78,85 +69,42 @@ Parts 1 to 4 were done by my teammates (tick only the ones you personally worked
 | BM25 | 0.974 | 0.865 to 0.995 | 0.893 |
 | Hybrid (RRF) | 0.974 | 0.865 to 0.995 | 0.884 |
 
-The methods differ by at most one question and their intervals overlap, so no method is clearly better on this set.
-
-- BM25 right, dense wrong: "Which referencing style is used in the report?" (rare word "IEEE") and the "I am the supervisor..." claim.
-- Dense right, BM25 wrong: the Urdu page-limit question (BM25 cannot match Urdu with English text).
-- Hybrid missed only the Urdu question, because BM25 added irrelevant chunks to the fusion.
-
-**Chunk size (hybrid, recall@2)**
-
 | Chunk size | Chunks | recall@2 | MRR |
 |---|---|---|---|
 | 300 | 140 | 0.974 | 0.921 |
 | 800 | 51 | 0.947 | 0.934 |
 | 1500 | 31 | 0.868 | 0.829 |
 
-Choice: **chunk size 800, hybrid search, k = 4.** 1500 mixes topics and is worst. 300 is only one question better (within noise) and cuts facts apart. 800 has the best MRR with about 3 times fewer chunks than 300.
+We use chunk size 800, hybrid search, and k = 4. Size 1500 is clearly worst. Size 300 has one more correct question than 800 (within noise) and makes 140 tiny chunks. Hybrid keeps the strengths of both dense search (paraphrases) and BM25 (exact words and numbers).
 
-**Generation before fixes (44 questions)**
+### Part 6: Error analysis (Ateeq)
 
-| Metric | Result | 95% interval |
-|---|---|---|
-| Valid JSON | 44/44 = 1.00 | |
-| Facts correct | 33/38 = 0.868 | 0.727 to 0.942 |
-| Correct source cited | 35/38 = 0.921 | 0.792 to 0.973 |
-| Correct refusals | 6/6 | 0.61 to 1.00 |
-| Gold file retrieved | 37/38 = 0.974 | |
+| Failure | Type | Fix | Worked? |
+|---|---|---|---|
+| Minimum attendance for the final defense | Retrieval: the chunk with "75%" was not in the top 4 | TOP_K from 4 to 6 | Yes |
+| Urdu question about the report page limit | Retrieval: BM25 cannot match Urdu to English | Translate non-Latin questions to English before searching | Yes |
+| "Who must approve the proposal in writing?" | Evaluation setup: the answer was right, but it cited the other file that mentions the approval form | Accept both files as gold | Yes |
 
-The model refused all 6 unanswerable questions, including the injection attempt, and did not invent any fact.
+Three more failures were scoring errors: the model wrote a non-breaking space in "15 October". Fix: normalise spaces before comparing.
 
-## 4. Part 6 in detail: Error analysis and fixes
+Limit: we designed the fixes after looking at the same 44 questions, so the 1.000 after the fixes is optimistic. The lower bound 0.908 is the safer number. Retrieval failures dominate for our product.
 
-Each failure was checked at chunk level with `fact_in_context` (does the retrieved text contain the answer?). A file-level check would wrongly blame the model.
+### Check Your Understanding
 
-| # | Question | Type | Cause | Fix | Result |
-|---|---|---|---|---|---|
-| 1 | Minimum attendance for final defense | Retrieval | Chunk with "75%" (`supervisor_policy.pdf#p1c1`) was not in the top 4 | TOP_K 4 to 6 | Correct answer |
-| 2 | Urdu: final report page limit | Retrieval | English documents, BM25 cannot match Urdu | Translate non-Latin questions to English first | "up to 80 pages" |
-| 3 | Who must approve the proposal in writing? | Evaluation label | Answer was right, but the cited file differed from the label | Accept both files (`ALT_GOLD`) | Scored correct |
-| 4 to 6 | Proposal deadline (English, Roman Urdu, wrong-claim) | Scoring | Model wrote `15\u202fOctober` (non-breaking space), so the text match failed | Normalise all space types (`norm()`) | Scored correct |
+#### Aman
 
-**Dominant failure type:** retrieval (2 real failures) and evaluation setup (4). The model made no fact errors.
+1. **RAG vs pasting everything:** pasting all documents means sending every page with every question. That costs more tokens, stops working once the documents exceed the context window, and long prompts make the model overlook details. RAG sends only the matching chunks, can be updated by re-indexing, and lets each answer point to a file and page.
+2. **Memory:** 50,000 x 384 x 4 bytes = 76,800,000 bytes, about **76.8 MB**.
+3. **BM25 IDF (N = 1000, n = 1):** ln((1000 - 1 + 0.5) / (1 + 0.5) + 1) = ln(667.33) = **6.50**.
+4. **recall@3 and MRR (ranks 2, 1, not retrieved, 4, 1):** three of five are in the top 3, so recall@3 = **0.60**. MRR = (0.5 + 1 + 0 + 0.25 + 1) / 5 = **0.55**.
+5. **Wrong answer, gold passage ranked first:** fix generation (prompt, model, or answer check), because retrieval already worked. First read the chunk to confirm it contains the fact.
+6. **Permissions by filter:** a prompt rule can be overridden by a clever question or injection, and text in the prompt can leak. A metadata filter such as ChromaDB `where` removes forbidden documents before the model sees them.
 
-**Before and after (38 answerable questions)**
+#### Maaz
 
-| Metric | Before | After |
-|---|---|---|
-| Facts correct | 33/38 = 0.868 (0.727 to 0.942) | 38/38 = 1.000 (0.908 to 1.000) |
-| Correct source cited | 35/38 = 0.921 (0.792 to 0.973) | 38/38 = 1.000 (0.908 to 1.000) |
-| Correct refusals | 6/6 | 6/6 |
-
-**Limits of this result**
-- Of the 5 fact failures, 3 were scoring errors, so only 2 were real model or retrieval errors.
-- Fixes were designed after looking at the same 44 questions, with no separate test set. The 1.000 is optimistic; 0.908 is the safer number.
-- With TOP_K = 6, all 6 unanswerable questions were still refused.
-- The document set is small (22 pages), so scores are near 1.0 and the intervals are wide.
-
-## 5. Key results
-
-| Metric | Before fixes | After fixes |
-|---|---|---|
-| Retrieval recall@4 (hybrid) | 0.974 | n/a (k = 6 used) |
-| Facts correct (38 answerable) | 33/38 = 0.868 | 38/38 = 1.000 |
-| Correct source cited | 35/38 = 0.921 | 38/38 = 1.000 |
-| Correct refusals (6 unanswerable) | 6/6 | 6/6 |
-
-## 6. Final configuration
-- Chunk size 800, overlap 150, 50 chunks
-- Hybrid search (dense + BM25 with RRF), top-k 4 before and 6 after
-- Embedder: paraphrase-multilingual-MiniLM-L12-v2
-- LLM: openai/gpt-oss-20b (Groq), temperature 0
-
-## 7. How to run
-1. Open the notebook on Kaggle with Internet on and add the dataset `fyp-ateeq`.
-2. Add your Groq key as the Kaggle secret `LLM_API_KEY`.
-3. Run all cells from the top, in order. Do not run the save cell alone, because it needs `table`, `chunk_table`, `gen` and `gen2` from earlier cells.
-
-## 8. Problems I faced and how I solved them
-- `NameError: dense_search` was caused by cells that were never run to the end. Fixed by running the setup in one cell.
-- `IndexError` from `chunk_embs` having 100 rows while there were 50 chunks. Fixed by rebuilding embeddings from the current chunks list.
-- `AttributeError: 'BM25' has no 'get_scores'` came from a custom BM25 class replacing the library object. Fixed by using a separate index name.
-- `NameError: gen2` happened because the "after" evaluation cell had not run. Fixed by running Part 6 in order before saving.
-- Scoring bug: the model wrote a non-breaking space in "15 October", so exact matching failed. Fixed with `norm()`.
-- contributor:Ateeq-Ur-Rehman
+1. **Why RAG is better than a giant system prompt:** with a giant prompt the model re-reads all pages for every question, which is slow and expensive, and it breaks when the documents grow past the context limit. With RAG only a few relevant passages go in, new documents are added by re-indexing, and answers can show their source page.
+2. **Embedding memory:** each vector is 384 float32 numbers (4 bytes each), so 50,000 chunks need 50,000 x 384 x 4 = **76.8 MB**.
+3. **IDF of a rare term:** with N = 1000 and n = 1, IDF = ln(999.5 / 1.5 + 1) = ln(667.33) = **6.50**. It is large because the word is rare.
+4. **Ranks 2, 1, none, 4, 1:** ranks 1 and 2 count inside the top 3, so three questions are hits, and recall@3 is 3/5 = **0.60**. The reciprocal ranks are 0.5, 1, 0, 0.25 and 1, which sum to 2.75, so MRR = **0.55**.
+5. **Gold passage first but answer wrong:** the problem is generation, not retrieval, so I would change the prompt or the model. If the passage turns out not to contain the fact, then the chunking or the label is wrong.
+6. **Filter vs prompt for permissions:** an instruction like "do not reveal private files" can be bypassed by prompt injection, and anything already in the prompt can leak. A search-time filter never retrieves forbidden documents, so the model cannot reveal them.
