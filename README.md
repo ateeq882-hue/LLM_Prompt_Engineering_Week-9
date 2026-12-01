@@ -108,3 +108,11 @@ Limit: we designed the fixes after looking at the same 44 questions, so the 1.00
 4. **Ranks 2, 1, none, 4, 1:** ranks 1 and 2 count inside the top 3, so three questions are hits, and recall@3 is 3/5 = **0.60**. The reciprocal ranks are 0.5, 1, 0, 0.25 and 1, which sum to 2.75, so MRR = **0.55**.
 5. **Gold passage first but answer wrong:** the problem is generation, not retrieval, so I would change the prompt or the model. If the passage turns out not to contain the fact, then the chunking or the label is wrong.
 6. **Filter vs prompt for permissions:** an instruction like "do not reveal private files" can be bypassed by prompt injection, and anything already in the prompt can leak. A search-time filter never retrieves forbidden documents, so the model cannot reveal them.
+#### Ateeq-Ur-Rehman
+
+1. **Why RAG is better than a giant system prompt:** with a giant prompt the model re-reads all pages for every question, which is slow and expensive, and it breaks when the documents grow past the context limit. With RAG only a few relevant passages go in, new documents are added by re-indexing, and answers can show their source page.
+2. **Embedding memory:** each vector is 384 float32 numbers (4 bytes each), so 50,000 chunks need 50,000 x 384 x 4 = **76.8 MB**.
+3. **IDF of a rare term:** with N = 1000 and n = 1, IDF = ln(999.5 / 1.5 + 1) = ln(667.33) = **6.50**. It is large because the word is rare.
+4. **Ranks 2, 1, none, 4, 1:** ranks 1 and 2 count inside the top 3, so three questions are hits, and recall@3 is 3/5 = **0.60**. The reciprocal ranks are 0.5, 1, 0, 0.25 and 1, which sum to 2.75, so MRR = **0.55**.
+5. **Gold passage first but answer wrong:** the problem is generation, not retrieval, so I would change the prompt or the model. If the passage turns out not to contain the fact, then the chunking or the label is wrong.
+6. **Filter vs prompt for permissions:** an instruction like "do not reveal private files" can be bypassed by prompt injection, and anything already in the prompt can leak. A search-time filter never retrieves forbidden documents, so the model cannot reveal them.
