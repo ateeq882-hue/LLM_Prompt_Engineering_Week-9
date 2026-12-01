@@ -38,7 +38,7 @@ Size 800 characters, overlap 150. Chunk length: min 216, median 722, max 799. Ch
 
 Badly cut chunk: `fyp_guidelines.pdf#p1c3` ends with "...the main supervisor must always be a". The rest of the sentence is on page 2. Overlap does not help here because each page is chunked separately, so nothing is carried across a page break. 4 chunks end mid-sentence, all at page ends. A fix would be to chunk the whole document and keep the page number in metadata.
 
-### Part 3: Search (Aman)
+### Part 3: Search (Maaz)
 
 - **Dense:** multilingual MiniLM, cosine similarity on normalised vectors.
 - **BM25:** written by hand (k1 = 1.5, b = 0.75).
@@ -51,7 +51,7 @@ Where BM25 beats dense: "Which referencing style is used in the report?" (the ra
 
 Hybrid got the "IEEE" and "late in the evening" questions right and missed only the Urdu question (1 of 38). The three methods differ by one or two questions, which is inside the intervals, so we cannot say one is clearly better.
 
-### Part 4: Grounded answers (Aman)
+### Part 4: Grounded answers (Maaz)
 
 The model must answer only from numbered passages, cite them as [C1], [C2], and reply with JSON. In code we check that every cited label was really retrieved (`valid`) and map each label back to a file and page.
 
