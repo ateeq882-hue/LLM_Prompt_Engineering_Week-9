@@ -97,7 +97,7 @@ if question:
     try:
         with st.spinner('Checking the documents...'):
             out = answer(question, st.session_state.messages)
-     except Exception as e:
+    except Exception as e:
         out = {'answer': f'Error: {type(e).__name__}: {e}',
                'sources': [], 'pending_action': None}
         log_event('error', question, '', type(e).__name__)
