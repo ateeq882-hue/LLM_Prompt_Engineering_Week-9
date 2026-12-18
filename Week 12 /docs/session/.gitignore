@@ -1,6 +1,0 @@
-.streamlit/secrets.toml
-.env
-__pycache__/
-*.pyc
-feedback_log.csv
-reminders.csv
