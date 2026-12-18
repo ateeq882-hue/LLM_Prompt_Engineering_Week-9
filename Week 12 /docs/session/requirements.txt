@@ -1,0 +1,8 @@
+streamlit
+openai
+pypdf
+numpy
+pandas
+matplotlib
+scikit-learn
+sentence-transformers
