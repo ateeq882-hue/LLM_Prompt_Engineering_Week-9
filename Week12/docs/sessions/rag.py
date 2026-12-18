@@ -18,14 +18,56 @@ import numpy as np
 from pypdf import PdfReader
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-DOCS_DIR = os.environ.get('DOCS_DIR', os.path.join(HERE, 'docs'))
+SKIP_FILES = {'requirements.txt', 'readme.md', 'readme.txt', 'reminders.csv'}
+
+
+def _secret(name, default=None):
+    """Read a setting from Streamlit secrets, then the environment."""
+    try:
+        import streamlit as st
+        if name in st.secrets:
+            return str(st.secrets[name])
+    except Exception:
+        pass
+    return os.environ.get(name, default)
+
+
+def _has_docs(folder):
+    if not os.path.isdir(folder):
+        return False
+    for _, _, files in os.walk(folder):
+        for f in files:
+            low = f.lower()
+            if low.endswith(('.pdf', '.md', '.txt')) and low not in SKIP_FILES:
+                return True
+    return False
+
+
+def _find_docs():
+    """Use DOCS_DIR if set, else the first folder that holds FYP files."""
+    env = _secret('DOCS_DIR')
+    if env:
+        return env
+    parent = os.path.dirname(HERE)
+    for p in (os.path.join(HERE, 'docs'), os.path.join(HERE, 'Docs'),
+              os.path.join(parent, 'docs'), os.path.join(parent, 'Docs'),
+              parent, HERE):
+        if _has_docs(p):
+            return p
+    return os.path.join(HERE, 'docs')
+
+
+DOCS_DIR = _find_docs()
 PROVIDERS = {
     'gemini': 'https://generativelanguage.googleapis.com/v1beta/openai/',
     'groq': 'https://api.groq.com/openai/v1',
     'openai': 'https://api.openai.com/v1',
 }
-PROVIDER = os.environ.get('LLM_PROVIDER', 'gemini')
-MODEL = os.environ.get('LLM_MODEL', 'gemini-3.1-flash-lite')
+PROVIDER = _secret('LLM_PROVIDER', 'groq')
+_DEFAULT_MODELS = {'groq': 'llama-3.3-70b-versatile',
+                   'gemini': 'gemini-3.1-flash-lite',
+                   'openai': 'gpt-4o-mini'}
+MODEL = _secret('LLM_MODEL', _DEFAULT_MODELS.get(PROVIDER, ''))
 CHUNK_SIZE, OVERLAP, TOP_K = 800, 150, 4
 
 RAG_SYSTEM = """You are the FYP help desk assistant of the Department of
@@ -45,15 +87,8 @@ Reply with JSON only:
 # ---------------- API key and one LLM call ----------------
 def _keys():
     keys = []
-    try:                                    # Streamlit Cloud secrets
-        import streamlit as st
-        for n in ('LLM_API_KEY', 'LLM_API_KEY_2', 'LLM_API_KEY_3'):
-            if n in st.secrets:
-                keys.append(st.secrets[n])
-    except Exception:
-        pass
     for n in ('LLM_API_KEY', 'LLM_API_KEY_2', 'LLM_API_KEY_3'):
-        v = os.environ.get(n)
+        v = _secret(n)
         if v and v not in keys:
             keys.append(v)
     if not keys:
@@ -86,10 +121,13 @@ def chat(messages, temperature=0.0, max_tokens=1024, retries=6):
 def load_documents(folder):
     """One record per PDF page, or per txt/md file (sub-folders included)."""
     pages = []
-    for root, _, files in os.walk(folder):
+    for root, dirs, files in os.walk(folder):
+        dirs[:] = [d for d in dirs if not d.startswith(('.', '__'))]
         for name in sorted(files):
-            path = os.path.join(root, name)
             low = name.lower()
+            if low in SKIP_FILES:
+                continue
+            path = os.path.join(root, name)
             try:
                 if low.endswith('.pdf'):
                     for i, pg in enumerate(PdfReader(path).pages, start=1):
